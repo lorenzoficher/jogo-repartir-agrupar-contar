@@ -1,0 +1,1976 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repartir, Agrupar e Contar</title>
+<style>
+:root {
+  --ceu-alto: #4FC3F7;
+  --ceu-baixo: #81D4FA;
+  --tinta: #1A1A2E;
+  --amarelo: #FFD23F;
+  --verde: #3BCE6C;
+  --rosa: #FF5C8A;
+  --laranja: #FF9F1C;
+  --roxo: #9B5DE5;
+  --azul: #2E86FF;
+  --papel: #FFFDF5;
+  --borda: 4px solid var(--tinta);
+  --sombra: 6px 6px 0 var(--tinta);
+  --sombra-baixa: 2px 2px 0 var(--tinta);
+  --bloco: clamp(24px, 5vh, 36px);
+  --fonte: "Arial Rounded MT Bold", "Nunito", "Varela Round", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; }
+body {
+  font-family: var(--fonte);
+  color: var(--tinta);
+  background: linear-gradient(180deg, var(--ceu-alto) 0%, var(--ceu-baixo) 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Nuvens de enfeite */
+.nuvem { position: fixed; background: #fff; border-radius: 999px; opacity: .85; pointer-events: none; z-index: 0; }
+.nuvem::before, .nuvem::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+.nuvem.n1 { width: 180px; height: 56px; top: 7%; left: -30px; }
+.nuvem.n1::before { width: 80px; height: 80px; top: -40px; left: 30px; }
+.nuvem.n1::after { width: 60px; height: 60px; top: -26px; left: 90px; }
+.nuvem.n2 { width: 220px; height: 64px; top: 72%; right: -50px; }
+.nuvem.n2::before { width: 100px; height: 100px; top: -50px; left: 40px; }
+.nuvem.n2::after { width: 70px; height: 70px; top: -30px; left: 120px; }
+
+/* Telas */
+.tela { display: none; position: relative; z-index: 1; min-height: 100vh; flex-direction: column; align-items: center; gap: 18px; padding: 18px 14px 130px; }
+.tela.ativa { display: flex; }
+h1 {
+  font-size: clamp(34px, 6vw, 64px); text-align: center; color: #fff; line-height: 1.1;
+  -webkit-text-stroke: 2px var(--tinta); text-shadow: 5px 5px 0 var(--tinta); letter-spacing: 1px;
+}
+h2 { font-size: clamp(24px, 3vw, 32px); }
+.cartao { background: var(--papel); border: var(--borda); border-radius: 26px; box-shadow: var(--sombra); padding: 18px 22px; width: min(100%, 980px); }
+.botoes { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: center; }
+
+/* Botões */
+.btn {
+  font-family: inherit; font-size: clamp(22px, 3vw, 30px); min-height: 72px; min-width: 72px; padding: 10px 26px;
+  border: var(--borda); border-radius: 22px; box-shadow: var(--sombra); background: var(--amarelo); color: var(--tinta);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  transition: transform .08s, box-shadow .08s;
+}
+.btn:active { transform: translate(4px, 4px); box-shadow: var(--sombra-baixa); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn:focus-visible { outline: 5px solid var(--roxo); outline-offset: 3px; }
+.btn.verde { background: var(--verde); }
+.btn.rosa { background: var(--rosa); color: #fff; }
+.btn.branco { background: #fff; }
+.btn.roxo { background: var(--roxo); color: #fff; }
+.btn.laranja { background: var(--laranja); }
+.btn.grande { font-size: clamp(28px, 4.5vw, 46px); min-height: 92px; padding: 12px 44px; border-radius: 28px; }
+.btn.icone { padding: 0; width: 72px; font-size: 34px; }
+.btn.opcao.escolhida { background: var(--amarelo); transform: translate(4px, 4px); box-shadow: var(--sombra-baixa); }
+.btn-professor {
+  position: fixed; top: 10px; right: 10px; z-index: 20; width: 56px; height: 56px; min-height: 56px; min-width: 56px;
+  font-size: 26px; padding: 0; background: #fff; display: none; box-shadow: 4px 4px 0 var(--tinta);
+}
+body.mostrar-cadeado .btn-professor { display: inline-flex; }
+
+/* Tela de início */
+.enfeite { font-size: clamp(48px, 9vw, 80px); letter-spacing: 8px; }
+.rotulo-objetivo { font-size: clamp(24px, 3vw, 30px); text-align: center; }
+.objetivo { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+.objetivo-item { background: #fff; border: var(--borda); border-radius: 22px; box-shadow: var(--sombra); padding: 12px 18px; text-align: center; min-width: 150px; }
+.objetivo-item .emoji { font-size: 56px; display: block; }
+.objetivo-item b { font-size: 28px; }
+.sub { font-size: 20px; text-align: center; line-height: 1.35; }
+
+/* Mapa */
+.mapa { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px; width: min(100%, 1000px); }
+.fase-btn { flex-direction: column; min-height: 160px; padding: 10px; background: #fff; gap: 2px; }
+.fase-btn .num { font-size: 30px; }
+.fase-btn .ic { font-size: 40px; }
+.fase-btn .nome { font-size: 18px; line-height: 1.15; text-align: center; }
+.fase-btn .estrelas { font-size: 22px; letter-spacing: 2px; }
+.fase-btn.feita { background: #E2FBE6; }
+.fase-btn.proxima { background: var(--amarelo); animation: pulsar 1.4s infinite; }
+.fase-btn.trancada { background: #CFD8DC; }
+
+/* Jogo */
+.topo { width: min(100%, 1100px); display: flex; align-items: center; gap: 12px; }
+.titulo-fase {
+  flex: 1; background: #fff; border: var(--borda); border-radius: 22px; box-shadow: var(--sombra);
+  padding: 8px 16px; font-size: clamp(20px, 3vw, 30px); text-align: center;
+}
+.bolinhas { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
+.bolinha { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--tinta); background: #fff; }
+.bolinha.feita { background: var(--verde); }
+.bolinha.atual { background: var(--amarelo); }
+.instrucao { font-size: clamp(22px, 3.2vw, 34px); text-align: center; line-height: 1.3; width: min(100%, 1100px); }
+.arena { width: min(100%, 1100px); display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.rodape { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 16px; padding: 12px; z-index: 5; pointer-events: none; }
+.rodape .btn { pointer-events: auto; }
+
+/* Cesta, pratos e saquinhos */
+.zona { background: #fff; border: var(--borda); border-radius: 24px; box-shadow: var(--sombra); padding: 10px; cursor: pointer; }
+.zona-itens { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 4px; min-height: 64px; }
+.zona-rotulo { font-size: 22px; text-align: center; margin-bottom: 4px; }
+.cesta { width: min(100%, 760px); background: #FFF3C4; border-style: dashed; cursor: default; }
+.linha-zonas { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; width: 100%; }
+.prato { width: clamp(140px, 22vw, 210px); min-height: 170px; }
+.rosto { font-size: 52px; text-align: center; line-height: 1.1; }
+.saco { width: clamp(120px, 17vw, 170px); min-height: 160px; background: #F3E8FF; }
+.saco.completo { background: #DFF7E3; }
+.saco-rotulo { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.saco-icone { font-size: 40px; }
+.vagas { display: flex; gap: 5px; }
+.vaga { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--tinta); background: #fff; }
+.vaga.cheia { background: var(--roxo); }
+.fruta {
+  font-size: clamp(34px, 5vw, 46px); width: 1.35em; height: 1.35em; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; cursor: grab; touch-action: none; line-height: 1;
+}
+.fruta.selecionada { background: var(--amarelo); outline: 4px dashed var(--tinta); }
+.fruta.arrastando { opacity: .3; }
+.fantasma { position: fixed; z-index: 999; pointer-events: none; transform: translate(-50%, -50%) scale(1.25); }
+.tremer { animation: tremer .35s; }
+.travado { pointer-events: none; }
+
+/* Figuras paradas (fases 1 e 7) */
+.escolhas { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; width: 100%; }
+.cartao-figura {
+  font-family: inherit; cursor: pointer; background: #fff; border: var(--borda); border-radius: 24px; box-shadow: var(--sombra);
+  padding: 14px; width: min(100%, 470px);
+}
+.cartao-figura:active { transform: translate(4px, 4px); box-shadow: var(--sombra-baixa); }
+.linha-mini { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.mini-prato { border: 3px solid var(--tinta); border-radius: 18px; background: #FFF8E1; padding: 6px; min-width: 96px; text-align: center; }
+.mini-prato.saquinho { background: #F3E8FF; }
+.mini-prato .rosto { font-size: 36px; }
+.mini-itens { display: flex; flex-wrap: wrap; justify-content: center; max-width: 120px; margin: 0 auto; font-size: 26px; line-height: 1.15; }
+
+/* Perguntas de número */
+.pergunta { font-size: clamp(24px, 3.4vw, 34px); text-align: center; margin-bottom: 12px; }
+.numero-btn { flex-direction: column; min-width: 120px; min-height: 120px; background: #fff; font-size: 54px; padding: 8px 14px; gap: 6px; }
+.pontinhos { display: grid; grid-template-columns: repeat(5, 12px); gap: 4px; }
+.pontinho { width: 12px; height: 12px; border-radius: 50%; background: var(--tinta); }
+
+/* Pesquisa e tabela */
+.pesquisa { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; width: 100%; }
+.voto {
+  font-family: inherit; color: var(--tinta); background: #fff; border: 3px solid var(--tinta); border-radius: 16px;
+  box-shadow: 3px 3px 0 var(--tinta); padding: 6px 10px; font-size: 20px; display: flex; align-items: center;
+  justify-content: space-between; gap: 6px; cursor: pointer; min-height: 64px;
+}
+.voto .fruta-voto { font-size: 34px; }
+.voto.marcado { background: #DFF7E3; }
+.voto.marcado::after { content: "✔"; font-size: 24px; }
+.tabela { border-collapse: separate; border-spacing: 0; border: var(--borda); border-radius: 20px; overflow: hidden; background: #fff; box-shadow: var(--sombra); font-size: 28px; }
+.tabela th, .tabela td { border-bottom: 3px solid var(--tinta); padding: 8px 18px; text-align: center; }
+.tabela th { background: var(--amarelo); }
+.tabela tr:last-child td { border-bottom: none; }
+.tabela td:first-child { font-size: 40px; border-right: 3px solid var(--tinta); }
+.tabela th:first-child { border-right: 3px solid var(--tinta); }
+.passo { display: flex; align-items: center; gap: 12px; justify-content: center; }
+.passo .btn { min-height: 64px; min-width: 64px; width: 64px; padding: 0; font-size: 36px; }
+.passo .valor { font-size: 44px; min-width: 56px; text-align: center; }
+.lado-a-lado { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; align-items: flex-start; width: 100%; }
+.lado-a-lado > .cartao { width: auto; flex: 1 1 360px; max-width: 640px; }
+.lado-a-lado .pesquisa { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+
+/* Gráfico de colunas */
+.grafico {
+  display: flex; align-items: flex-start; background: #fff; border: var(--borda); border-radius: 24px;
+  box-shadow: var(--sombra); padding: 22px 18px 10px 8px; max-width: 100%; overflow-x: auto;
+}
+.eixo, .coluna-wrap { display: flex; flex-direction: column; align-items: center; }
+.area {
+  height: calc(var(--bloco) * var(--max)); display: flex; align-items: flex-end; justify-content: center; width: 100%;
+  background-image: repeating-linear-gradient(to top, #B0BEC5 0 2px, transparent 2px var(--bloco));
+  border-bottom: 4px solid var(--tinta);
+}
+.eixo .area { background: none; border-right: 4px solid var(--tinta); flex-direction: column-reverse; justify-content: flex-start; align-items: stretch; width: 44px; }
+.eixo .marca { height: var(--bloco); font-size: 18px; display: flex; align-items: flex-start; justify-content: flex-end; padding-right: 6px; transform: translateY(-0.6em); }
+.coluna-wrap { padding: 0 10px; }
+.coluna-wrap.clicavel { cursor: pointer; }
+.coluna-wrap.clicavel:active .coluna { transform: translateY(3px); }
+.coluna { display: flex; flex-direction: column-reverse; width: var(--largura, 64px); }
+.bloco { height: var(--bloco); background: var(--cor, var(--azul)); border: 3px solid var(--tinta); border-bottom: none; }
+.rotulo-coluna { height: 60px; font-size: 42px; display: flex; align-items: center; }
+.passos-coluna { height: 80px; display: flex; gap: 6px; align-items: center; }
+.passos-coluna .btn { min-height: 60px; min-width: 60px; width: 60px; padding: 0; font-size: 32px; box-shadow: 4px 4px 0 var(--tinta); }
+
+/* Janelas por cima */
+.camada { position: fixed; inset: 0; background: rgba(26, 26, 46, .55); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.camada.aberta { display: flex; }
+.janela {
+  background: var(--papel); border: var(--borda); border-radius: 30px; box-shadow: 8px 8px 0 var(--tinta); padding: 24px;
+  width: min(100%, 720px); max-height: 100%; overflow-y: auto; text-align: center;
+  display: flex; flex-direction: column; gap: 18px; align-items: center; animation: surgir .25s ease-out;
+}
+.grande-emoji { font-size: 84px; animation: pular .8s infinite alternate; }
+.mensagem { font-size: clamp(24px, 3.6vw, 36px); line-height: 1.3; }
+.estrelas-grandes { font-size: clamp(64px, 12vw, 110px); letter-spacing: 6px; }
+.estrela { display: inline-block; filter: grayscale(1) opacity(.3); }
+.estrela.acesa { filter: none; animation: estrela-pop .5s both; }
+
+/* Final */
+.final { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.trofeu { font-size: 96px; animation: pular .8s infinite alternate; }
+.resumo-fases { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; width: 100%; }
+.resumo-fase { background: #fff; border: 3px solid var(--tinta); border-radius: 16px; padding: 6px; display: flex; flex-direction: column; font-size: 18px; }
+.resumo-fase .resumo-ic { font-size: 30px; }
+
+/* Nome e teclado */
+.lista-nomes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; width: 100%; }
+.lista-nomes .btn { font-size: 24px; padding: 6px 10px; }
+.visor-nome {
+  font-size: 40px; min-height: 76px; background: #fff; border: var(--borda); border-radius: 18px; width: 100%;
+  display: flex; align-items: center; justify-content: center; letter-spacing: 2px;
+}
+.teclado { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; width: 100%; }
+.teclado .btn { min-height: 64px; min-width: 0; padding: 0; font-size: 28px; box-shadow: 3px 3px 0 var(--tinta); }
+
+/* Área do professor */
+.janela.painel { width: min(100%, 1100px); text-align: left; align-items: stretch; }
+.painel p, .painel label, .painel li { font-size: 18px; line-height: 1.4; }
+.painel section { display: flex; flex-direction: column; gap: 10px; }
+.painel textarea {
+  width: 100%; min-height: 140px; font-size: 18px; font-family: inherit; border: 3px solid var(--tinta);
+  border-radius: 14px; padding: 10px; user-select: text; -webkit-user-select: text;
+}
+.campo-senha { font-size: 32px; padding: 10px; border: var(--borda); border-radius: 16px; width: min(100%, 300px); text-align: center; font-family: inherit; }
+.erro { color: #C2185B; font-size: 20px; min-height: 1.4em; }
+.aviso { background: #FFF3C4; border: 3px solid var(--tinta); border-radius: 14px; padding: 10px 14px; }
+.linha-check { display: flex; gap: 12px; align-items: center; cursor: pointer; }
+.linha-check input { width: 28px; height: 28px; }
+.rolagem { overflow-x: auto; }
+.tabela-resultados { width: 100%; border-collapse: collapse; font-size: 16px; background: #fff; }
+.tabela-resultados th, .tabela-resultados td { border: 2px solid var(--tinta); padding: 6px; text-align: center; white-space: nowrap; }
+.tabela-resultados th { background: var(--amarelo); }
+.grafico-turma { display: flex; align-items: flex-end; gap: 8px; height: 220px; border-left: 4px solid var(--tinta); border-bottom: 4px solid var(--tinta); padding: 0 8px; background: #fff; }
+.barra-turma { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 14px; gap: 2px; }
+.barra-turma .barra { width: 100%; max-width: 60px; background: var(--azul); border: 3px solid var(--tinta); border-bottom: none; border-radius: 8px 8px 0 0; }
+.legenda-turma { display: flex; gap: 8px; padding: 4px 8px 0 12px; }
+.legenda-turma span { flex: 1; text-align: center; font-size: 14px; }
+
+/* Fase 3: lanche cortado */
+.cartao-comida { width: min(100%, 320px); }
+.barra-comida { display: flex; height: 92px; width: 100%; border: var(--borda); border-radius: 14px; overflow: hidden; }
+.pedaco { min-width: 0; border-right: 4px dashed var(--tinta); box-shadow: inset 0 10px 0 rgba(255, 255, 255, .25); }
+.pedaco:last-child { border-right: none; }
+
+/* Fase 5: barco */
+.viagem { align-items: stretch; }
+.lado-a-lado > .lugar-viagem { flex: 1 1 240px; max-width: 380px; display: flex; flex-direction: column; gap: 8px; }
+.barco { background: #B3E5FC; }
+.ilha { background: #E8F5C8; }
+.passageiro { font-size: 44px; width: 64px; height: 64px; border: none; background: none; cursor: pointer; border-radius: 50%; }
+.passageiro:active { transform: scale(.9); }
+.assentos { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 72px; align-items: center; }
+.assento { width: 60px; height: 60px; border: 3px dashed var(--tinta); border-radius: 50%; background: #fff; display: inline-block; }
+.ilha-barcos { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.barco-chegou { display: flex; flex-direction: column; align-items: center; background: #fff; border: 3px solid var(--tinta); border-radius: 16px; padding: 4px 8px; animation: surgir .3s ease-out; }
+.barco-icone { font-size: 36px; }
+.barco-turma { font-size: 20px; }
+
+/* Fase 6: sapo */
+.lagoa { width: 100%; background: #29B6F6; border: var(--borda); border-radius: 24px; box-shadow: var(--sombra); overflow-x: auto; }
+.reta { display: flex; gap: 8px; padding: 70px 14px 16px; width: max-content; margin: 0 auto; }
+.pedra {
+  position: relative; width: 62px; height: 62px; flex: none; border-radius: 50%; border: 4px solid var(--tinta);
+  background: #CFD8DC; font-family: inherit; font-size: 24px; color: var(--tinta); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 var(--tinta);
+}
+.pedra.pisada { background: var(--verde); }
+.sapo-lugar { position: absolute; top: -56px; left: 50%; transform: translateX(-50%); font-size: 46px; pointer-events: none; }
+
+/* Fase 8: escrever o problema */
+.estatica { cursor: default; }
+.estatica:active { transform: none; box-shadow: var(--sombra); }
+.frase-problema { font-size: clamp(24px, 3.4vw, 36px); line-height: 2.1; text-align: center; }
+.lacuna {
+  font-family: inherit; font-size: inherit; color: var(--tinta); min-width: 76px; min-height: 64px; margin: 0 6px;
+  border: 4px dashed var(--tinta); border-radius: 14px; background: #fff; cursor: pointer;
+}
+.lacuna.preenchida { border-style: solid; }
+.lacuna.ativa { background: var(--amarelo); border-style: solid; box-shadow: 3px 3px 0 var(--tinta); }
+.fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 10px; margin-top: 10px; }
+.ficha { min-width: 0; padding: 0; font-size: 32px; box-shadow: 4px 4px 0 var(--tinta); }
+
+/* Fase 9: entrevistas com tracinhos */
+.coluna-entrevista { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.entrevistado { display: flex; align-items: center; gap: 22px; background: #fff; border: var(--borda); border-radius: 24px; box-shadow: var(--sombra); padding: 14px 22px; }
+.rosto-grande { font-size: 84px; }
+.balao { position: relative; background: var(--amarelo); border: 4px solid var(--tinta); border-radius: 22px; padding: 12px 18px; font-size: clamp(24px, 3vw, 32px); }
+.balao::before { content: ""; position: absolute; left: -26px; top: 50%; transform: translateY(-50%); border: 12px solid transparent; border-right-color: var(--tinta); }
+.tally { display: flex; flex-direction: column; gap: 12px; min-width: min(100%, 340px); }
+.linha-tally { justify-content: flex-start; min-height: 78px; padding: 6px 16px; gap: 16px; }
+.tally-fruta { font-size: 40px; border-right: 3px solid var(--tinta); padding-right: 14px; }
+.tracinhos { display: flex; gap: 6px; align-items: center; min-height: 48px; }
+.tracinho { width: 7px; height: 44px; background: var(--tinta); border-radius: 4px; animation: surgir .2s ease-out; }
+.tracinho:nth-child(5n) { margin-right: 14px; }
+
+@keyframes pulsar { 50% { transform: scale(1.05); } }
+@keyframes tremer { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+@keyframes surgir { from { transform: scale(.7); opacity: 0; } }
+@keyframes pular { to { transform: translateY(-12px); } }
+@keyframes estrela-pop { 0% { transform: scale(0) rotate(-40deg); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@media (max-width: 600px) {
+  .rosto { font-size: 40px; }
+  .prato { min-height: 140px; }
+  .btn.grande { padding: 10px 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body class="mostrar-cadeado">
+<div class="nuvem n1"></div>
+<div class="nuvem n2"></div>
+<button type="button" class="btn btn-professor" id="btn-professor" aria-label="Área do professor">🔒</button>
+
+<section class="tela ativa" id="tela-inicio">
+  <h1>Repartir, Agrupar<br>e Contar</h1>
+  <div class="enfeite" aria-hidden="true">🍎🐶🛍️📊</div>
+  <div class="cartao">
+    <p class="rotulo-objetivo">🎯 Objetivo do jogo</p>
+    <div class="objetivo">
+      <div class="objetivo-item"><span class="emoji">👀</span><b>Reconhecer</b></div>
+      <div class="objetivo-item"><span class="emoji">✋</span><b>Criar</b></div>
+      <div class="objetivo-item"><span class="emoji">🔢</span><b>Contar</b></div>
+    </div>
+    <p class="sub">Repartir em partes iguais, formar grupos e organizar dados em listas, tabelas e gráficos de colunas.</p>
+  </div>
+  <div class="botoes">
+    <button type="button" class="btn grande verde" id="btn-jogar">Jogar ▶</button>
+    <button type="button" class="btn icone branco" id="btn-ouvir-objetivo" aria-label="Ouvir o objetivo">🔊</button>
+  </div>
+</section>
+
+<section class="tela" id="tela-mapa">
+  <h1>Escolha a fase</h1>
+  <div class="mapa" id="mapa"></div>
+  <div class="botoes">
+    <button type="button" class="btn laranja" id="btn-terminar">Terminar e ver resultado ⭐</button>
+    <button type="button" class="btn branco" id="btn-mapa-inicio">🏠 Início</button>
+  </div>
+</section>
+
+<section class="tela" id="tela-jogo">
+  <div class="topo">
+    <button type="button" class="btn icone branco" id="btn-voltar-mapa" aria-label="Voltar ao mapa">🗺️</button>
+    <div class="titulo-fase"><div id="titulo-fase"></div><div class="bolinhas" id="bolinhas"></div></div>
+    <button type="button" class="btn icone branco" id="btn-repetir" aria-label="Ouvir de novo">🔊</button>
+  </div>
+  <div class="cartao instrucao" id="instrucao" aria-live="polite"></div>
+  <div class="arena" id="arena"></div>
+  <div class="rodape" id="rodape"></div>
+</section>
+
+<section class="tela" id="tela-final">
+  <h1>Parabéns!</h1>
+  <div class="cartao final" id="final-conteudo"></div>
+  <div class="botoes" id="final-botoes"></div>
+</section>
+
+<div class="camada" id="camada" role="dialog" aria-modal="true"><div class="janela" id="janela"></div></div>
+
+<script>
+'use strict';
+
+// Senha só para as crianças não entrarem por engano na área do professor. Troque aqui.
+const TEACHER_PASSWORD = '1234';
+
+const ROUNDS_PER_PHASE = 3;
+const MAX_STARS_PER_PHASE = 3;
+const MAX_NAME_LENGTH = 20;
+const MAX_CLASS_NAMES = 60;
+const DRAG_THRESHOLD_PX = 10;
+const CHART_MAX_VALUE = 6;
+
+const STORAGE_KEYS = {
+  results: 'repartir.resultados',
+  classNames: 'repartir.nomesDaTurma',
+  unlockAll: 'repartir.liberarTodas',
+  autoVoice: 'repartir.vozAutomatica',
+};
+
+const FRUITS = [
+  { emoji: '🍎', singular: 'maçã', plural: 'maçãs', article: 'a', of: 'da' },
+  { emoji: '🍌', singular: 'banana', plural: 'bananas', article: 'a', of: 'da' },
+  { emoji: '🍓', singular: 'morango', plural: 'morangos', article: 'o', of: 'do' },
+  { emoji: '🍊', singular: 'laranja', plural: 'laranjas', article: 'a', of: 'da' },
+  { emoji: '🍇', singular: 'uva', plural: 'uvas', article: 'a', of: 'da' },
+  { emoji: '🍐', singular: 'pera', plural: 'peras', article: 'a', of: 'da' },
+];
+const ANIMALS = ['🐶', '🐱', '🐰', '🐻', '🐼', '🐸', '🦊', '🐵'];
+const COLUMN_COLORS = ['#2E86FF', '#FF9F1C', '#3BCE6C', '#9B5DE5'];
+const KEYBOARD_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(['Ç', 'Á', 'É', 'Í', 'Ó', 'Ú', 'Ã', 'Õ', 'Â', 'Ê', 'Ô']);
+
+const PHASES = [
+  { title: 'Justo ou não?', icon: '⚖️', build: buildFairOrNotRound },
+  { title: 'Repartir o lanche', icon: '🍎', build: buildShareRound },
+  { title: 'Partes iguais', icon: '🍫', build: buildEqualPartsRound },
+  { title: 'Saquinhos', icon: '🛍️', build: buildGroupsRound },
+  { title: 'Passeio de barco', icon: '🚤', build: buildBoatRound },
+  { title: 'Pulos do sapo', icon: '🐸', build: buildFrogRound },
+  { title: 'Repartir ou agrupar?', icon: '🤔', build: buildShareOrGroupRound },
+  { title: 'Escreva o problema', icon: '✍️', build: buildWriteProblemRound },
+  { title: 'Pesquisa com os bichos', icon: '🎤', build: buildInterviewRound },
+  { title: 'Gráfico de colunas', icon: '📊', build: buildChartRound },
+];
+
+/* ---------- Utilidades ---------- */
+
+const $ = (selector) => document.querySelector(selector);
+
+function el(tag, className, content) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (Array.isArray(content)) node.append(...content);
+  else if (content !== undefined && content !== null) node.textContent = String(content);
+  return node;
+}
+
+function button(label, className, onClick, ariaLabel) {
+  const node = el('button', `btn ${className || ''}`, label);
+  node.type = 'button';
+  if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function shuffle(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+const voteWord = (amount) => `${amount} ${amount === 1 ? 'voto' : 'votos'}`;
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const fruitWord = (fruit, amount) => (amount === 1 ? fruit.singular : fruit.plural);
+const starText = (stars) => '⭐'.repeat(stars) + '☆'.repeat(MAX_STARS_PER_PHASE - stars);
+
+function shake(node) {
+  node.classList.remove('tremer');
+  void node.offsetWidth; // reinicia a animação se ela já estava aplicada
+  node.classList.add('tremer');
+}
+
+/* ---------- Armazenamento ---------- */
+
+function readStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch (error) {
+    console.warn(`Não foi possível ler "${key}" do navegador.`, error);
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    console.warn(`Não foi possível salvar "${key}" no navegador.`, error);
+    return false;
+  }
+}
+
+function readSettings() {
+  return {
+    unlockAll: readStorage(STORAGE_KEYS.unlockAll, false) === true,
+    autoVoice: readStorage(STORAGE_KEYS.autoVoice, true) !== false,
+  };
+}
+
+/* ---------- Som e voz ---------- */
+
+let audioContext = null;
+
+function getAudio() {
+  if (!audioContext) {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    audioContext = new AudioCtor();
+  }
+  if (audioContext.state === 'suspended') audioContext.resume();
+  return audioContext;
+}
+
+function playNotes(notes, waveType, volume) {
+  const ctx = getAudio();
+  if (!ctx) return;
+  let time = ctx.currentTime;
+  notes.forEach(([frequency, duration]) => {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = waveType;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(volume, time + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(time);
+    oscillator.stop(time + duration + 0.03);
+    time += duration * 0.85;
+  });
+}
+
+const playSuccess = () => playNotes([[523, 0.12], [659, 0.12], [784, 0.12], [1047, 0.3]], 'triangle', 0.25);
+const playStep = () => playNotes([[659, 0.1], [988, 0.16]], 'triangle', 0.2);
+const playTryAgain = () => playNotes([[392, 0.2], [330, 0.3]], 'sine', 0.18);
+const playPop = () => playNotes([[880, 0.07]], 'sine', 0.12);
+const playBump = () => playNotes([[196, 0.12]], 'sine', 0.15);
+const playStar = () => playNotes([[1047, 0.1], [1319, 0.18]], 'triangle', 0.2);
+
+let portugueseVoice = null;
+
+function choosePortugueseVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  portugueseVoice = voices.find((voice) => voice.lang === 'pt-BR')
+    || voices.find((voice) => voice.lang.toLowerCase().startsWith('pt'))
+    || null;
+}
+
+if ('speechSynthesis' in window) {
+  choosePortugueseVoice();
+  window.speechSynthesis.onvoiceschanged = choosePortugueseVoice;
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'pt-BR';
+  utterance.rate = 0.9;
+  if (portugueseVoice) utterance.voice = portugueseVoice;
+  window.speechSynthesis.speak(utterance);
+}
+
+function stopSpeaking() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+/* ---------- Estado do aluno ---------- */
+
+function createEmptyProgress() {
+  return PHASES.map(() => ({ done: false, stars: 0, hits: 0 }));
+}
+
+const state = {
+  progress: createEmptyProgress(),
+  phaseIndex: 0,
+  roundIndex: 0,
+  firstTry: true,
+  firstTryHits: 0,
+  instruction: { text: '', spoken: '' },
+  savedRecordId: null,
+};
+
+const totalStars = () => state.progress.reduce((sum, phase) => sum + phase.stars, 0);
+
+function starsForHits(hits) {
+  if (hits >= 3) return 3;
+  if (hits === 2) return 2;
+  return 1;
+}
+
+/* ---------- Telas e janelas ---------- */
+
+function showScreen(id) {
+  document.querySelectorAll('.tela').forEach((screen) => screen.classList.toggle('ativa', screen.id === id));
+  document.body.classList.toggle('mostrar-cadeado', id !== 'tela-jogo');
+  window.scrollTo(0, 0);
+  stopSpeaking();
+}
+
+function openOverlay(children, extraClass) {
+  const windowNode = $('#janela');
+  windowNode.className = `janela${extraClass ? ` ${extraClass}` : ''}`;
+  windowNode.replaceChildren(...children);
+  $('#camada').classList.add('aberta');
+  windowNode.scrollTop = 0;
+}
+
+function closeOverlay() {
+  $('#camada').classList.remove('aberta');
+  $('#janela').replaceChildren();
+}
+
+function setInstruction(text, spoken) {
+  state.instruction = { text, spoken: spoken || text };
+  $('#instrucao').textContent = text;
+  if (readSettings().autoVoice) speak(state.instruction.spoken);
+}
+
+function setFooter(buttons) {
+  $('#rodape').replaceChildren(...buttons);
+}
+
+function arena() {
+  return $('#arena');
+}
+
+/* ---------- Fluxo das fases ---------- */
+
+function startPhase(index) {
+  state.phaseIndex = index;
+  state.roundIndex = 0;
+  state.firstTryHits = 0;
+  $('#titulo-fase').textContent = `Fase ${index + 1}: ${PHASES[index].title}`;
+  showScreen('tela-jogo');
+  startRound();
+}
+
+function startRound() {
+  state.firstTry = true;
+  arena().replaceChildren();
+  setFooter([]);
+  renderRoundDots();
+  window.scrollTo(0, 0);
+  PHASES[state.phaseIndex].build(state.roundIndex);
+}
+
+function renderRoundDots() {
+  const dots = [];
+  for (let i = 0; i < ROUNDS_PER_PHASE; i += 1) {
+    let className = 'bolinha';
+    if (i < state.roundIndex) className += ' feita';
+    else if (i === state.roundIndex) className += ' atual';
+    dots.push(el('span', className));
+  }
+  $('#bolinhas').replaceChildren(...dots);
+}
+
+function roundCorrect(text, spoken) {
+  if (state.firstTry) state.firstTryHits += 1;
+  playSuccess();
+  openOverlay([
+    el('div', 'grande-emoji', pick(['🎉', '🌟', '👏', '🥳'])),
+    el('div', 'mensagem', `Muito bem! ${text}`),
+    button('Continuar ➜', 'verde grande', () => { closeOverlay(); advanceRound(); }),
+  ]);
+  speak(`Muito bem! ${spoken || text}`);
+}
+
+function roundWrong(text, spoken) {
+  state.firstTry = false;
+  playTryAgain();
+  showExplanation(text, spoken);
+}
+
+function showExplanation(text, spoken) {
+  openOverlay([
+    el('div', 'grande-emoji', '🤔'),
+    el('div', 'mensagem', text),
+    el('div', 'botoes', [
+      button('🔊', 'icone branco', () => speak(spoken || text), 'Ouvir de novo'),
+      button('Tentar de novo', 'verde grande', () => { stopSpeaking(); closeOverlay(); }),
+    ]),
+  ]);
+  speak(spoken || text);
+}
+
+function advanceRound() {
+  state.roundIndex += 1;
+  if (state.roundIndex >= ROUNDS_PER_PHASE) finishPhase();
+  else startRound();
+}
+
+function finishPhase() {
+  const stars = starsForHits(state.firstTryHits);
+  const finishedIndex = state.phaseIndex;
+  state.progress = state.progress.map((phase, index) => (
+    index === finishedIndex ? { done: true, stars, hits: state.firstTryHits } : phase
+  ));
+  renderRoundDots();
+  showPhaseStars(finishedIndex, stars);
+}
+
+function showPhaseStars(phaseIndex, stars) {
+  const starNodes = Array.from({ length: MAX_STARS_PER_PHASE }, () => el('span', 'estrela', '⭐'));
+  const isLastPhase = phaseIndex === PHASES.length - 1;
+  const nextButton = isLastPhase
+    ? button('Ver meu resultado 🏆', 'verde grande', () => { closeOverlay(); showFinal(); })
+    : button('Próxima fase ➜', 'verde grande', () => { closeOverlay(); startPhase(phaseIndex + 1); });
+  openOverlay([
+    el('div', 'mensagem', `Fase ${phaseIndex + 1} completa!`),
+    el('div', 'estrelas-grandes', starNodes),
+    el('div', 'botoes', [nextButton, button('🗺️ Mapa', 'branco', () => { closeOverlay(); goToMap(); })]),
+  ]);
+  speak(`Fase completa! Você ganhou ${stars} ${stars === 1 ? 'estrela' : 'estrelas'}!`);
+  starNodes.slice(0, stars).forEach((node, index) => {
+    setTimeout(() => { node.classList.add('acesa'); playStar(); }, 350 + index * 450);
+  });
+}
+
+/* ---------- Mapa ---------- */
+
+function isPhaseUnlocked(index) {
+  return index === 0 || readSettings().unlockAll || state.progress[index - 1].done || state.progress[index].done;
+}
+
+function renderMap() {
+  const nextIndex = state.progress.findIndex((phase, index) => !phase.done && isPhaseUnlocked(index));
+  const tiles = PHASES.map((phase, index) => {
+    const progress = state.progress[index];
+    const unlocked = isPhaseUnlocked(index);
+    const tile = el('button', 'btn fase-btn', [
+      el('span', 'num', `${index + 1}`),
+      el('span', 'ic', unlocked ? phase.icon : '🔒'),
+      el('span', 'nome', phase.title),
+      el('span', 'estrelas', starText(progress.stars)),
+    ]);
+    tile.type = 'button';
+    tile.setAttribute('aria-label', `Fase ${index + 1}: ${phase.title}`);
+    if (progress.done) tile.classList.add('feita');
+    if (index === nextIndex) tile.classList.add('proxima');
+    if (unlocked) {
+      tile.addEventListener('click', () => startPhase(index));
+    } else {
+      tile.classList.add('trancada');
+      tile.addEventListener('click', () => { shake(tile); playBump(); speak('Termine a fase anterior primeiro.'); });
+    }
+    return tile;
+  });
+  $('#mapa').replaceChildren(...tiles);
+}
+
+function goToMap() {
+  renderMap();
+  showScreen('tela-mapa');
+}
+
+/* ---------- Cesta com frutas que se movem (fases 2 e 4) ---------- */
+
+function enableDrag(token, onDrop) {
+  let start = null;
+  let ghost = null;
+  const finish = () => {
+    if (ghost) ghost.remove();
+    ghost = null;
+    start = null;
+    token.classList.remove('arrastando');
+  };
+  token.addEventListener('pointerdown', (event) => {
+    if (event.button > 0) return;
+    start = { x: event.clientX, y: event.clientY };
+    token.setPointerCapture(event.pointerId);
+  });
+  token.addEventListener('pointermove', (event) => {
+    if (!start) return;
+    if (!ghost) {
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_THRESHOLD_PX) return;
+      ghost = token.cloneNode(true);
+      ghost.classList.remove('selecionada');
+      ghost.classList.add('fantasma');
+      document.body.append(ghost);
+      token.classList.add('arrastando');
+    }
+    ghost.style.left = `${event.clientX}px`;
+    ghost.style.top = `${event.clientY}px`;
+  });
+  token.addEventListener('pointerup', (event) => {
+    const wasDragging = Boolean(ghost);
+    finish();
+    if (!wasDragging) return;
+    // Um arraste termina com um "click" no mesmo elemento; a marca evita tratá-lo como toque.
+    token.dataset.justDragged = 'true';
+    setTimeout(() => { delete token.dataset.justDragged; }, 0);
+    onDrop(document.elementFromPoint(event.clientX, event.clientY));
+  });
+  token.addEventListener('pointercancel', finish);
+}
+
+function createTokenBoard(fruit, total) {
+  const zones = [];
+  let selectedToken = null;
+  let onChange = () => {};
+
+  const itemsOf = (zone) => zone.querySelector('.zona-itens');
+  const countOf = (zone) => itemsOf(zone).children.length;
+  const hasRoom = (zone) => countOf(zone) < Number(zone.dataset.capacity);
+
+  function createZone(className, labelNode, capacity) {
+    const zone = el('div', `zona ${className}`);
+    zone.dataset.capacity = String(capacity);
+    if (labelNode) zone.append(labelNode);
+    zone.append(el('div', 'zona-itens'));
+    return zone;
+  }
+
+  const pool = createZone('cesta', el('div', 'zona-rotulo', '🧺 Cesta'), Infinity);
+
+  function clearSelection() {
+    if (selectedToken) selectedToken.classList.remove('selecionada');
+    selectedToken = null;
+  }
+
+  function moveToken(token, zone) {
+    if (!token || !zone) return;
+    if (zone !== pool && !hasRoom(zone)) {
+      shake(zone);
+      playBump();
+      return;
+    }
+    clearSelection();
+    itemsOf(zone).append(token);
+    playPop();
+    onChange();
+  }
+
+  function createToken() {
+    const token = el('div', 'fruta', fruit.emoji);
+    token.setAttribute('role', 'button');
+    token.setAttribute('aria-label', fruit.singular);
+    token.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (token.dataset.justDragged) return;
+      const zone = token.closest('.zona');
+      if (zone !== pool) {
+        moveToken(token, pool);
+        return;
+      }
+      if (selectedToken === token) {
+        clearSelection();
+        return;
+      }
+      clearSelection();
+      selectedToken = token;
+      token.classList.add('selecionada');
+    });
+    enableDrag(token, (target) => {
+      const zone = target ? target.closest('.zona') : null;
+      if (zone && (zone === pool || zones.includes(zone))) moveToken(token, zone);
+    });
+    return token;
+  }
+
+  for (let i = 0; i < total; i += 1) itemsOf(pool).append(createToken());
+
+  return {
+    pool,
+    zones,
+    countOf,
+    poolCount: () => countOf(pool),
+    setOnChange(callback) { onChange = callback; },
+    addZone(className, labelNode, capacity = Infinity) {
+      const zone = createZone(className, labelNode, capacity);
+      zone.addEventListener('click', (event) => {
+        if (event.target.closest('.fruta')) return;
+        moveToken(selectedToken || itemsOf(pool).firstElementChild, zone);
+      });
+      zones.push(zone);
+      return zone;
+    },
+    lock() {
+      clearSelection();
+      pool.classList.add('travado');
+      zones.forEach((zone) => zone.classList.add('travado'));
+    },
+  };
+}
+
+/* ---------- Perguntas de número ---------- */
+
+function buildNumberOptions(correct, distractors) {
+  const candidates = [...distractors, correct + 1, correct - 1, correct + 2]
+    .filter((value) => value > 0 && value !== correct);
+  return shuffle([correct, ...[...new Set(candidates)].slice(0, 2)]);
+}
+
+function numberButton(value, onPick) {
+  const dots = Array.from({ length: Math.min(value, 15) }, () => el('span', 'pontinho'));
+  const node = button('', 'numero-btn', () => onPick(value), `${value}`);
+  node.append(el('span', null, `${value}`), el('span', 'pontinhos', dots));
+  return node;
+}
+
+function askNumberQuestion(text, spoken, options, onPick) {
+  const card = el('div', 'cartao', [
+    el('p', 'pergunta', text),
+    el('div', 'escolhas', options.map((value) => numberButton(value, onPick))),
+  ]);
+  arena().append(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  speak(spoken);
+}
+
+/* ---------- Figuras paradas ---------- */
+
+function renderStaticPlates(faces, counts, fruitEmoji, isBag) {
+  return el('div', 'linha-mini', counts.map((count, index) => el('div', `mini-prato${isBag ? ' saquinho' : ''}`, [
+    el('div', 'rosto', isBag ? '🛍️' : faces[index]),
+    el('div', 'mini-itens', Array.from({ length: count }, () => el('span', null, fruitEmoji))),
+  ])));
+}
+
+/* ---------- Fase 1: Justo ou não? ---------- */
+
+const FAIR_ROUNDS = [{ friends: 2, each: 3 }, { friends: 2, each: 4 }, { friends: 3, each: 3 }];
+
+function makeUnfairCounts(fairCounts) {
+  // Todos continuam ganhando alguma fruta: é exatamente a confusão "todo mundo ganhou, então é justo".
+  return fairCounts.map((count, index) => {
+    if (index === 0) return count + 1;
+    if (index === fairCounts.length - 1) return count - 1;
+    return count;
+  });
+}
+
+function buildFairOrNotRound(round) {
+  const { friends, each } = FAIR_ROUNDS[round];
+  const fruit = pick(FRUITS);
+  const faces = shuffle(ANIMALS).slice(0, friends);
+  const fairCounts = Array(friends).fill(each);
+  setInstruction(
+    'Em qual desenho todos ganharam a MESMA quantidade? Toque nele.',
+    `Em qual desenho todos os amigos ganharam a mesma quantidade de ${fruit.plural}? Toque nele.`,
+  );
+  const options = shuffle([{ counts: fairCounts, fair: true }, { counts: makeUnfairCounts(fairCounts), fair: false }]);
+  const cards = options.map((option) => {
+    const card = el('button', 'cartao-figura', [renderStaticPlates(faces, option.counts, fruit.emoji, false)]);
+    card.type = 'button';
+    card.addEventListener('click', () => {
+      if (option.fair) {
+        roundCorrect(`Todos ganharam ${each}. Está justo!`, `Todos ganharam ${each} ${fruit.plural}. Está justo!`);
+      } else {
+        roundWrong('Nesse desenho um amigo ganhou MAIS que outro. Repartir é dar a MESMA quantidade para cada um. Conte as frutas de cada amigo.');
+      }
+    });
+    return card;
+  });
+  arena().append(el('div', 'escolhas', cards));
+}
+
+/* ---------- Fase 2: repartir o lanche (mover frutas) ---------- */
+
+const SHARE_ROUNDS = [
+  { total: 6, friends: 2, askEach: false },
+  { total: 9, friends: 3, askEach: false },
+  { total: 12, friends: 4, askEach: true },
+];
+
+function buildShareRound(round) {
+  const config = SHARE_ROUNDS[round];
+  buildShareActivity(config, config.askEach ? askHowManyEach : celebrateShare);
+}
+
+function buildShareActivity({ total, friends }, onShared) {
+  const fruit = pick(FRUITS);
+  const faces = shuffle(ANIMALS).slice(0, friends);
+  setInstruction(
+    `Reparta ${total} ${fruit.emoji} entre ${friends} amigos. Todos ganham igual!`,
+    `Reparta ${total} ${fruit.plural} entre ${friends} amigos. Todos devem ganhar a mesma quantidade. `
+      + 'Toque no amigo para dar uma fruta, ou arraste a fruta até ele. Depois toque em Pronto.',
+  );
+  const board = createTokenBoard(fruit, total);
+  faces.forEach((face) => board.addZone('prato', el('div', 'rosto', face)));
+  arena().append(board.pool, el('div', 'linha-zonas', board.zones));
+  setFooter([button('Pronto ✔', 'verde grande', () => checkShare(board, fruit, total, friends, onShared))]);
+}
+
+function checkShare(board, fruit, total, friends, onShared) {
+  if (board.poolCount() > 0) {
+    roundWrong(`Ainda tem ${fruit.emoji} na cesta. Reparta TODAS as frutas!`, `Ainda tem ${fruit.plural} na cesta. Reparta todas as frutas.`);
+    return;
+  }
+  const counts = board.zones.map((zone) => board.countOf(zone));
+  if (counts.some((count) => count !== counts[0])) {
+    roundWrong('Repartir é dar a MESMA quantidade para cada um. Conte as frutas de cada amigo: alguém ganhou mais.');
+    return;
+  }
+  onShared({ each: counts[0], fruit, board, total, friends });
+}
+
+function celebrateShare({ each, fruit }) {
+  roundCorrect(`Cada amigo ganhou ${each} ${fruit.emoji}!`, `Cada amigo ganhou ${each} ${fruitWord(fruit, each)}.`);
+}
+
+function askHowManyEach({ each, fruit, board, total, friends }) {
+  board.lock();
+  setFooter([]);
+  playStep();
+  askNumberQuestion(
+    `Quantas ${fruit.emoji} cada amigo ganhou?`,
+    `Ficou igual! Agora, quantas ${fruit.plural} cada amigo ganhou?`,
+    buildNumberOptions(each, [total, friends]),
+    (value) => {
+      if (value === each) celebrateShare({ each, fruit });
+      else if (value === total) roundWrong('Esse é o total: você contou TODAS as frutas. Conte só as frutas de UM amigo.');
+      else if (value === friends) roundWrong('Esse é o número de amigos. Conte as frutas de UM amigo.');
+      else roundWrong('Conte de novo as frutas de um amigo, uma por uma, tocando com o dedo.');
+    },
+  );
+}
+
+/* ---------- Fase 3: partes iguais (cortar o lanche) ---------- */
+
+const EQUAL_PARTS_ROUNDS = [
+  { parts: 2, food: { emoji: '🍫', name: 'chocolate', color: '#8D5524' }, unequal: [2, 1] },
+  { parts: 3, food: { emoji: '🎂', name: 'bolo', color: '#F48FB1' }, unequal: [2, 1, 1] },
+  { parts: 4, food: { emoji: '🥪', name: 'sanduíche', color: '#FFCC80' }, unequal: [3, 2, 2, 1] },
+];
+
+function renderFoodBar(widths, color) {
+  return el('div', 'barra-comida', widths.map((width) => {
+    const piece = el('div', 'pedaco');
+    piece.style.flexGrow = String(width);
+    piece.style.background = color;
+    return piece;
+  }));
+}
+
+function buildEqualPartsRound(round) {
+  const { parts, food, unequal } = EQUAL_PARTS_ROUNDS[round];
+  setInstruction(
+    `São ${parts} amigos. Qual ${food.emoji} foi cortado em ${parts} partes IGUAIS?`,
+    `São ${parts} amigos. Qual ${food.name} foi cortado em ${parts} partes iguais, um pedaço para cada amigo?`,
+  );
+  // Três armadilhas diferentes: o certo, pedaços de tamanhos diferentes e o número errado de pedaços.
+  const options = shuffle([
+    { widths: Array(parts).fill(1), kind: 'certo' },
+    { widths: unequal, kind: 'desigual' },
+    { widths: Array(parts + 1).fill(1), kind: 'quantidade' },
+  ]);
+  const cards = options.map((option) => {
+    const card = el('button', 'cartao-figura cartao-comida', [renderFoodBar(option.widths, food.color)]);
+    card.type = 'button';
+    card.addEventListener('click', () => {
+      if (option.kind === 'certo') {
+        roundCorrect(`${parts} pedaços do MESMO tamanho: um para cada amigo!`);
+      } else if (option.kind === 'desigual') {
+        roundWrong('Os pedaços estão de tamanhos diferentes. Partes iguais têm o MESMO tamanho.');
+      } else {
+        roundWrong(`Esse foi cortado em ${parts + 1} pedaços, mas são ${parts} amigos. Precisa de UM pedaço para cada amigo.`);
+      }
+    });
+    return card;
+  });
+  arena().append(
+    el('div', 'rosto', shuffle(ANIMALS).slice(0, parts).join(' ')),
+    el('div', 'escolhas', cards),
+  );
+}
+
+/* ---------- Fase 4: saquinhos (formar grupos) ---------- */
+
+const GROUP_ROUNDS = [{ total: 6, size: 2 }, { total: 9, size: 3 }, { total: 12, size: 4 }];
+
+function buildGroupsRound(round) {
+  const { total, size } = GROUP_ROUNDS[round];
+  const fruit = pick(FRUITS);
+  const bagCount = total / size + 1; // um saquinho a mais: a criança precisa contar só os cheios
+  setInstruction(
+    `Coloque ${size} ${fruit.emoji} em cada saquinho. Use todas!`,
+    `Coloque ${size} ${fruit.plural} em cada saquinho. Use todas as frutas da cesta. `
+      + 'Toque no saquinho para colocar uma fruta, ou arraste. Depois toque em Pronto.',
+  );
+  const board = createTokenBoard(fruit, total);
+  const slotsByZone = new Map();
+  for (let i = 0; i < bagCount; i += 1) {
+    const slots = el('div', 'vagas', Array.from({ length: size }, () => el('span', 'vaga')));
+    const zone = board.addZone('saco', el('div', 'saco-rotulo', [el('span', 'saco-icone', '🛍️'), slots]), size);
+    slotsByZone.set(zone, slots);
+  }
+  board.setOnChange(() => slotsByZone.forEach((slots, zone) => {
+    const count = board.countOf(zone);
+    [...slots.children].forEach((slot, index) => slot.classList.toggle('cheia', index < count));
+    zone.classList.toggle('completo', count === size);
+  }));
+  arena().append(board.pool, el('div', 'linha-zonas', board.zones));
+  setFooter([button('Pronto ✔', 'verde grande', () => checkGroups(board, fruit, total, size))]);
+}
+
+function checkGroups(board, fruit, total, size) {
+  if (board.poolCount() > 0) {
+    roundWrong(`Ainda tem ${fruit.emoji} na cesta. Coloque TODAS nos saquinhos!`, `Ainda tem ${fruit.plural} na cesta. Coloque todas nos saquinhos.`);
+    return;
+  }
+  const counts = board.zones.map((zone) => board.countOf(zone));
+  if (counts.some((count) => count > 0 && count < size)) {
+    roundWrong(`Cada saquinho precisa ter ${size}. Complete o saquinho ou tire as frutas dele.`);
+    return;
+  }
+  const groups = total / size;
+  board.lock();
+  setFooter([]);
+  playStep();
+  askNumberQuestion(
+    'Quantos saquinhos ficaram cheios?',
+    'Muito bem! Agora, quantos saquinhos ficaram cheios?',
+    buildNumberOptions(groups, [total, size]),
+    (value) => {
+      if (value === groups) {
+        roundCorrect(`${total} ${fruit.emoji} formam ${groups} grupos de ${size}!`, `${total} ${fruit.plural} formam ${groups} grupos de ${size}.`);
+      } else if (value === total) {
+        roundWrong('Esse é o número de frutas. Conte os SAQUINHOS cheios.');
+      } else if (value === size) {
+        roundWrong(`${size} é quantas frutas cabem em CADA saquinho. Agora conte quantos saquinhos ficaram cheios.`);
+      } else {
+        roundWrong('Conte de novo, tocando em cada saquinho cheio.');
+      }
+    },
+  );
+}
+
+/* ---------- Fase 5: passeio de barco (quantos grupos cabem) ---------- */
+
+const BOAT_ROUNDS = [{ total: 8, size: 2 }, { total: 9, size: 3 }, { total: 12, size: 4 }];
+const BOAT_DEPARTURE_MS = 600;
+
+function buildBoatRound(round) {
+  const { total, size } = BOAT_ROUNDS[round];
+  let boarded = [];
+  let departing = false;
+  setInstruction(
+    `Cada 🚤 leva ${size} bichinhos. Toque nos bichinhos da fila para embarcar.`,
+    `Todos querem ir para a ilha! Cada barco leva ${size} bichinhos. Toque nos bichinhos da fila para embarcar. Quando o barco enche, ele parte.`,
+  );
+
+  const queue = el('div', 'zona-itens fila');
+  const seats = el('div', 'assentos');
+  const island = el('div', 'ilha-barcos');
+
+  const renderSeats = () => {
+    seats.replaceChildren(...Array.from({ length: size }, (_, index) => boarded[index] || el('span', 'assento')));
+  };
+
+  const departBoat = () => {
+    island.append(el('div', 'barco-chegou', [
+      el('span', 'barco-icone', '🚤'),
+      el('span', 'barco-turma', boarded.map((passenger) => passenger.textContent).join('')),
+    ]));
+    boarded = [];
+    departing = false;
+    renderSeats();
+    playStep();
+    if (queue.children.length === 0) askHowManyBoats(total, size, island.children.length);
+  };
+
+  const onPassengerTap = (passenger) => {
+    if (departing) return;
+    if (boarded.includes(passenger)) {
+      boarded = boarded.filter((item) => item !== passenger);
+      queue.append(passenger);
+      renderSeats();
+      playPop();
+      return;
+    }
+    boarded = [...boarded, passenger];
+    renderSeats();
+    playPop();
+    if (boarded.length === size) {
+      departing = true;
+      setTimeout(departBoat, BOAT_DEPARTURE_MS);
+    }
+  };
+
+  for (let i = 0; i < total; i += 1) {
+    const passenger = el('button', 'passageiro', ANIMALS[i % ANIMALS.length]);
+    passenger.type = 'button';
+    passenger.setAttribute('aria-label', 'Bichinho');
+    passenger.addEventListener('click', () => onPassengerTap(passenger));
+    queue.append(passenger);
+  }
+  renderSeats();
+
+  arena().append(el('div', 'lado-a-lado viagem', [
+    el('div', 'cartao lugar-viagem', [el('div', 'zona-rotulo', '🏖️ Fila na praia'), queue]),
+    el('div', 'cartao lugar-viagem barco', [el('div', 'zona-rotulo', `🚤 Barco (cabem ${size})`), seats]),
+    el('div', 'cartao lugar-viagem ilha', [el('div', 'zona-rotulo', '🏝️ Ilha'), island]),
+  ]));
+}
+
+function askHowManyBoats(total, size, boats) {
+  askNumberQuestion(
+    'Quantos barcos foram até a ilha?',
+    'Todos chegaram na ilha! Quantos barcos foram precisos?',
+    buildNumberOptions(boats, [total, size]),
+    (value) => {
+      if (value === boats) roundCorrect(`${total} bichinhos, ${size} em cada barco: ${boats} barcos!`);
+      else if (value === total) roundWrong('Esse é o número de bichinhos. Conte os BARCOS que chegaram na ilha.');
+      else if (value === size) roundWrong(`Cabem ${size} em cada barco. Agora conte quantos BARCOS chegaram na ilha.`);
+      else roundWrong('Conte de novo os barcos da ilha, um por um.');
+    },
+  );
+}
+
+/* ---------- Fase 6: pulos do sapo (reta numérica) ---------- */
+
+const FROG_ROUNDS = [{ step: 2, end: 10 }, { step: 3, end: 12 }, { step: 4, end: 12 }];
+
+function buildFrogRound(round) {
+  const { step, end } = FROG_ROUNDS[round];
+  let position = 0;
+  let jumps = 0;
+  setInstruction(
+    `O 🐸 pula de ${step} em ${step} até o ${end}. Toque na pedra onde ele cai.`,
+    `O sapo pula de ${step} em ${step}, até chegar no ${end}. Toque na pedra onde ele vai cair.`,
+  );
+  const counting = Array.from({ length: step }, (_, index) => index + 1).join(', ');
+
+  const stones = Array.from({ length: end + 1 }, (_, number) => {
+    const stone = el('button', 'pedra', [el('span', 'sapo-lugar', number === 0 ? '🐸' : ''), el('span', null, `${number}`)]);
+    stone.type = 'button';
+    stone.setAttribute('aria-label', `Pedra ${number}`);
+    stone.addEventListener('click', () => tapStone(number));
+    return stone;
+  });
+
+  function tapStone(number) {
+    if (number <= position || position === end) return;
+    if (number !== position + step) {
+      shake(stones[number]);
+      roundWrong(`O sapo pula de ${step} em ${step}. Conte ${step} pedras a partir de onde ele está: ${counting}.`);
+      return;
+    }
+    stones[position].querySelector('.sapo-lugar').textContent = '';
+    position = number;
+    jumps += 1;
+    stones[position].classList.add('pisada');
+    stones[position].querySelector('.sapo-lugar').textContent = '🐸';
+    playPop();
+    if (position === end) setTimeout(() => askHowManyJumps(step, end, jumps), 400);
+  }
+
+  arena().append(el('div', 'lagoa', [el('div', 'reta', stones)]));
+}
+
+function askHowManyJumps(step, end, jumps) {
+  playStep();
+  askNumberQuestion(
+    `Quantos pulos o 🐸 deu até o ${end}?`,
+    `O sapo chegou! Quantos pulos ele deu até o ${end}?`,
+    buildNumberOptions(jumps, [end, step]),
+    (value) => {
+      if (value === jumps) roundCorrect(`${jumps} pulos de ${step} chegam no ${end}!`);
+      else if (value === end) roundWrong(`${end} é onde o sapo chegou. Conte os PULOS: as pedras verdes onde ele caiu.`);
+      else if (value === step) roundWrong(`${step} é o tamanho de cada pulo. Conte quantos pulos ele deu: as pedras verdes.`);
+      else roundWrong('Conte de novo as pedras verdes, uma por uma.');
+    },
+  );
+}
+
+/* ---------- Fase 7: repartir ou agrupar? ---------- */
+
+const SHARE_OR_GROUP_ROUNDS = [
+  {
+    kind: 'repartir', total: 6, number: 2, face: '🐵', fruit: FRUITS[1],
+    text: '6 🍌 para 2 macacos. Cada macaco ganha igual. Qual desenho mostra isso?',
+    spoken: 'Seis bananas para dois macacos. Cada macaco ganha a mesma quantidade. Qual desenho mostra isso?',
+  },
+  {
+    kind: 'agrupar', total: 8, number: 2, face: '🛍️', fruit: FRUITS[2],
+    text: '8 🍓 em saquinhos, com 2 em cada saquinho. Qual desenho mostra isso?',
+    spoken: 'Oito morangos em saquinhos, com dois morangos em cada saquinho. Qual desenho mostra isso?',
+  },
+  {
+    kind: 'repartir', total: 12, number: 3, face: '🐻', fruit: FRUITS[4],
+    text: '12 🍇 para 3 ursos. Cada urso ganha igual. Qual desenho mostra isso?',
+    spoken: 'Doze uvas para três ursos. Cada urso ganha a mesma quantidade. Qual desenho mostra isso?',
+  },
+];
+
+function buildShareOrGroupRound(round) {
+  const problem = SHARE_OR_GROUP_ROUNDS[round];
+  const isBag = problem.kind === 'agrupar';
+  const other = problem.total / problem.number;
+  // As duas figuras usam os mesmos números trocados: "quantos grupos" contra "quantos em cada grupo".
+  const correctCounts = isBag ? Array(other).fill(problem.number) : Array(problem.number).fill(other);
+  const swappedCounts = isBag ? Array(problem.number).fill(other) : Array(other).fill(problem.number);
+  setInstruction(problem.text, problem.spoken);
+  const options = shuffle([{ counts: correctCounts, right: true }, { counts: swappedCounts, right: false }]);
+  const cards = options.map((option) => {
+    const faces = Array(option.counts.length).fill(problem.face);
+    const card = el('button', 'cartao-figura', [renderStaticPlates(faces, option.counts, problem.fruit.emoji, isBag)]);
+    card.type = 'button';
+    card.addEventListener('click', () => {
+      if (option.right) {
+        roundCorrect(isBag ? `Isso! ${other} saquinhos com ${problem.number} em cada.` : `Isso! Cada um ganhou ${other}.`);
+      } else if (isBag) {
+        roundWrong(`O problema diz ${problem.number} em CADA saquinho. Conte as frutas de um saquinho: precisam ser ${problem.number}.`);
+      } else {
+        roundWrong(`O problema diz ${problem.number} amigos. Conte os bichinhos do desenho: precisam ser ${problem.number}, e todos ganham igual.`);
+      }
+    });
+    return card;
+  });
+  arena().append(el('div', 'escolhas', cards));
+}
+
+/* ---------- Fase 8: escreva o problema (do desenho para a frase) ---------- */
+
+const WRITE_PROBLEM_ROUNDS = [
+  { kind: 'repartir', groups: 2, each: 4 },
+  { kind: 'agrupar', groups: 3, each: 3 },
+  { kind: 'repartir', groups: 3, each: 4 },
+];
+const NUMBER_CHIPS = Array.from({ length: 12 }, (_, index) => index + 1);
+
+function describeProblem(kind, fruit, useEmoji) {
+  const fruitName = useEmoji ? fruit.emoji : fruit.plural;
+  // Cada item é texto ou o índice da lacuna que a criança preenche.
+  return kind === 'agrupar'
+    ? [0, ` ${fruitName} em saquinhos de `, 1, '. Ficaram ', 2, ' saquinhos.']
+    : [0, ` ${fruitName} para `, 1, ' amigos. Cada um ganhou ', 2, '.'];
+}
+
+function fillProblemText(parts, answers) {
+  return parts.map((part) => (typeof part === 'number' ? answers[part] : part)).join('');
+}
+
+function buildWriteProblemRound(round) {
+  const { kind, groups, each } = WRITE_PROBLEM_ROUNDS[round];
+  const isBag = kind === 'agrupar';
+  const total = groups * each;
+  const fruit = pick(FRUITS);
+  const faces = shuffle(ANIMALS).slice(0, groups);
+  const blanks = isBag
+    ? [
+      { answer: total, hint: `Conte TODAS as ${fruit.emoji} do desenho.` },
+      { answer: each, hint: 'Conte as frutas de UM saquinho.' },
+      { answer: groups, hint: 'Conte quantos SAQUINHOS tem no desenho.' },
+    ]
+    : [
+      { answer: total, hint: `Conte TODAS as ${fruit.emoji} do desenho.` },
+      { answer: groups, hint: 'Conte quantos AMIGOS tem no desenho.' },
+      { answer: each, hint: 'Conte as frutas de UM amigo.' },
+    ];
+  const answers = blanks.map((blank) => blank.answer);
+  let values = [null, null, null];
+  let selected = 0;
+
+  setInstruction(
+    'Escreva o problema do desenho: toque no espacinho e escolha o número.',
+    'Olhe o desenho e escreva o problema. Toque em um espacinho e depois no número certo.',
+  );
+
+  const slots = blanks.map((_, index) => {
+    const slot = el('button', 'lacuna', '?');
+    slot.type = 'button';
+    slot.setAttribute('aria-label', `Espaço ${index + 1}`);
+    slot.addEventListener('click', () => select(index));
+    return slot;
+  });
+
+  function select(index) {
+    selected = index;
+    slots.forEach((slot, slotIndex) => slot.classList.toggle('ativa', slotIndex === index));
+  }
+
+  function fill(number) {
+    values = values.map((value, index) => (index === selected ? number : value));
+    slots[selected].textContent = String(number);
+    slots[selected].classList.add('preenchida');
+    playPop();
+    const nextEmpty = values.findIndex((value) => value === null);
+    if (nextEmpty !== -1) select(nextEmpty);
+  }
+
+  const parts = describeProblem(kind, fruit, true);
+  const sentence = el('p', 'frase-problema', parts.map((part) => (typeof part === 'number' ? slots[part] : el('span', null, part))));
+  const chips = el('div', 'fichas', NUMBER_CHIPS.map((number) => button(`${number}`, 'branco ficha', () => fill(number))));
+  select(0);
+
+  arena().append(
+    el('div', 'cartao-figura estatica', [renderStaticPlates(faces, Array(groups).fill(each), fruit.emoji, isBag)]),
+    el('div', 'cartao', [sentence, chips]),
+  );
+
+  setFooter([button('Pronto ✔', 'verde grande', () => {
+    if (values.some((value) => value === null)) {
+      showExplanation('Complete todos os espacinhos com números.');
+      return;
+    }
+    const wrongIndex = values.findIndex((value, index) => value !== answers[index]);
+    if (wrongIndex !== -1) {
+      select(wrongIndex);
+      roundWrong(blanks[wrongIndex].hint);
+      return;
+    }
+    roundCorrect(
+      `Você escreveu o problema: ${fillProblemText(parts, answers)}`,
+      `Você escreveu o problema: ${fillProblemText(describeProblem(kind, fruit, false), answers)}`,
+    );
+  })]);
+}
+
+/* ---------- Fase 9: pesquisa com os bichos (coleta com tracinhos) ---------- */
+
+const INTERVIEW_ROUNDS = [
+  { categories: 3, votes: 6, question: 'quantos' },
+  { categories: 3, votes: 8, question: 'mais' },
+  { categories: 4, votes: 9, question: 'quantos' },
+];
+const NEXT_INTERVIEW_MS = 450;
+
+function splitVotesWithSingleWinner(total, categories) {
+  let counts;
+  do {
+    counts = Array(categories).fill(1);
+    for (let left = total - categories; left > 0; left -= 1) {
+      const index = randomInt(0, categories - 1);
+      counts = counts.map((count, i) => (i === index ? count + 1 : count));
+    }
+  } while (counts.filter((count) => count === Math.max(...counts)).length > 1);
+  return counts;
+}
+
+function buildInterviewRound(round) {
+  const { categories, votes, question } = INTERVIEW_ROUNDS[round];
+  const fruits = shuffle(FRUITS).slice(0, categories);
+  const counts = splitVotesWithSingleWinner(votes, categories);
+  const interviews = shuffle(fruits.flatMap((fruit, index) => Array(counts[index]).fill(fruit)))
+    .map((fruit, index) => ({ face: ANIMALS[index % ANIMALS.length], fruit }));
+  let current = 0;
+
+  setInstruction(
+    'Pesquisa! Escute cada bichinho e faça um tracinho na fruta que ele escolheu.',
+    'Vamos fazer uma pesquisa! Cada bichinho vai dizer a fruta preferida. Toque na linha da fruta para fazer um tracinho.',
+  );
+
+  const face = el('div', 'rosto rosto-grande');
+  const bubble = el('div', 'balao');
+  const progress = el('p', 'sub');
+  const interviewee = el('div', 'entrevistado', [face, bubble]);
+
+  const tallyMarks = fruits.map(() => el('span', 'tracinhos'));
+  const rows = fruits.map((fruit, index) => {
+    const row = button('', 'branco linha-tally', () => recordVote(index), `Linha ${fruit.singular}`);
+    row.append(el('span', 'tally-fruta', fruit.emoji), tallyMarks[index]);
+    return row;
+  });
+  const tallyTable = el('div', 'tally', rows);
+
+  function showInterview() {
+    const { face: animal, fruit } = interviews[current];
+    face.textContent = animal;
+    bubble.textContent = `Eu gosto de ${fruit.emoji}!`;
+    progress.textContent = `Bichinho ${current + 1} de ${interviews.length}`;
+    shake(interviewee);
+    speak(`Eu gosto de ${fruit.singular}!`);
+  }
+
+  function recordVote(index) {
+    if (current >= interviews.length) return;
+    const { fruit } = interviews[current];
+    if (fruits[index] !== fruit) {
+      roundWrong(
+        `O bichinho disse ${fruit.emoji}. Faça o tracinho na linha ${fruit.of} ${fruit.emoji}.`,
+        `O bichinho disse ${fruit.singular}. Faça o tracinho na linha ${fruit.of} ${fruit.singular}.`,
+      );
+      return;
+    }
+    tallyMarks[index].append(el('span', 'tracinho'));
+    playPop();
+    current += 1;
+    if (current < interviews.length) {
+      setTimeout(showInterview, NEXT_INTERVIEW_MS);
+      return;
+    }
+    face.textContent = '✅';
+    bubble.textContent = 'Pesquisa terminada!';
+    progress.textContent = '';
+    tallyTable.classList.add('travado');
+    setTimeout(() => askAboutSurvey(question, fruits, counts, votes), NEXT_INTERVIEW_MS);
+  }
+
+  arena().append(el('div', 'lado-a-lado', [el('div', 'coluna-entrevista', [interviewee, progress]), tallyTable]));
+  showInterview();
+}
+
+function askAboutSurvey(question, fruits, counts, votes) {
+  playStep();
+  if (question === 'mais') {
+    const winner = counts.indexOf(Math.max(...counts));
+    const card = el('div', 'cartao', [
+      el('p', 'pergunta', 'Qual fruta teve MAIS votos?'),
+      el('div', 'escolhas', fruits.map((fruit, index) => button(fruit.emoji, 'branco numero-btn', () => {
+        if (index === winner) roundCorrect(`${capitalize(fruit.article)} ${fruit.emoji} ganhou a pesquisa!`, `${capitalize(fruit.article)} ${fruit.singular} ganhou a pesquisa!`);
+        else roundWrong('Compare os tracinhos: a fruta com MAIS tracinhos ganhou a pesquisa.');
+      }, fruit.singular))),
+    ]);
+    arena().append(card);
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    speak('Pesquisa terminada! Qual fruta teve mais votos?');
+    return;
+  }
+  const target = randomInt(0, fruits.length - 1);
+  const fruit = fruits[target];
+  askNumberQuestion(
+    `Quantos votos teve ${fruit.article} ${fruit.emoji}?`,
+    `Pesquisa terminada! Quantos votos teve ${fruit.article} ${fruit.singular}?`,
+    buildNumberOptions(counts[target], [votes]),
+    (value) => {
+      if (value === counts[target]) roundCorrect(`${capitalize(fruit.article)} ${fruit.emoji} teve ${voteWord(counts[target])}!`);
+      else if (value === votes) roundWrong(`Esse é o total de votos. Conte só os tracinhos da linha ${fruit.of} ${fruit.emoji}.`);
+      else roundWrong(`Conte os tracinhos da linha ${fruit.of} ${fruit.emoji}, um por um.`);
+    },
+  );
+}
+
+/* ---------- Fase 10: gráfico de colunas ---------- */
+
+function renderChart(columns, { onPick, onStep } = {}) {
+  const chart = el('div', 'grafico');
+  chart.style.setProperty('--max', String(CHART_MAX_VALUE));
+
+  const axisMarks = Array.from({ length: CHART_MAX_VALUE }, (_, index) => el('div', 'marca', `${index + 1}`));
+  const axis = el('div', 'eixo', [el('div', 'area', axisMarks), el('div', 'rotulo-coluna')]);
+  if (onStep) axis.append(el('div', 'passos-coluna'));
+  chart.append(axis);
+
+  const bars = columns.map((column, index) => {
+    const bar = el('div', 'coluna');
+    bar.style.setProperty('--largura', `${column.width || 64}px`);
+    bar.style.setProperty('--cor', column.color || COLUMN_COLORS[index % COLUMN_COLORS.length]);
+    const wrap = el('div', 'coluna-wrap', [el('div', 'area', [bar]), el('div', 'rotulo-coluna', column.emoji)]);
+    if (onStep) {
+      wrap.append(el('div', 'passos-coluna', [
+        button('−', 'branco', () => onStep(index, -1), 'Tirar um quadradinho'),
+        button('+', 'verde', () => onStep(index, 1), 'Pôr um quadradinho'),
+      ]));
+    }
+    if (onPick) {
+      wrap.classList.add('clicavel');
+      wrap.setAttribute('role', 'button');
+      wrap.setAttribute('aria-label', `Coluna ${index + 1}`);
+      wrap.addEventListener('click', () => onPick(index));
+    }
+    chart.append(wrap);
+    return bar;
+  });
+
+  const setValue = (index, value) => {
+    bars[index].replaceChildren(...Array.from({ length: value }, () => el('div', 'bloco')));
+  };
+  columns.forEach((column, index) => setValue(index, column.value));
+  return { node: chart, setValue };
+}
+
+function buildChartRound(round) {
+  if (round === 0) buildChartBuildRound();
+  else buildChartReadRound(round === 1 ? 'mais' : 'menos');
+}
+
+function buildChartBuildRound() {
+  const fruits = shuffle(FRUITS).slice(0, 3);
+  const counts = shuffle([1, 2, 3, 4, 5, 6]).slice(0, 3);
+  const values = [0, 0, 0];
+  setInstruction(
+    'Monte o gráfico de colunas com os dados da tabela. Cada ▪ vale 1 voto.',
+    'Olhe a tabela e monte o gráfico de colunas. Cada quadradinho vale um voto. Use os botões mais e menos. Depois toque em Pronto.',
+  );
+  const table = el('table', 'tabela', [
+    el('thead', null, [el('tr', null, [el('th', null, 'Fruta'), el('th', null, 'Votos')])]),
+    el('tbody', null, fruits.map((fruit, index) => el('tr', null, [el('td', null, fruit.emoji), el('td', null, `${counts[index]}`)]))),
+  ]);
+  const chart = renderChart(fruits.map((fruit) => ({ emoji: fruit.emoji, value: 0 })), {
+    onStep: (index, delta) => {
+      values[index] = Math.max(0, Math.min(CHART_MAX_VALUE, values[index] + delta));
+      chart.setValue(index, values[index]);
+      playPop();
+    },
+  });
+  arena().append(el('div', 'lado-a-lado', [table, chart.node]));
+  setFooter([button('Pronto ✔', 'verde grande', () => {
+    const wrongIndex = values.findIndex((value, index) => value !== counts[index]);
+    if (wrongIndex === -1) {
+      roundCorrect('O gráfico mostra a pesquisa direitinho!');
+      return;
+    }
+    const fruit = fruits[wrongIndex];
+    roundWrong(
+      `Confira a coluna ${fruit.of} ${fruit.emoji}: na tabela ela tem ${counts[wrongIndex]} votos. Cada quadradinho vale 1.`,
+      `Confira a coluna ${fruit.of} ${fruit.singular}: na tabela ela tem ${counts[wrongIndex]} votos. Cada quadradinho vale um.`,
+    );
+  })]);
+}
+
+function buildChartReadRound(kind) {
+  const fruits = shuffle(FRUITS).slice(0, 4);
+  const counts = shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4);
+  const maxIndex = counts.indexOf(Math.max(...counts));
+  const minIndex = counts.indexOf(Math.min(...counts));
+  const targetIndex = kind === 'mais' ? maxIndex : minIndex;
+  // A coluna mais baixa fica larga e chamativa, e a mais alta fica fina e clarinha,
+  // para a criança aprender a olhar a altura e não a largura ou a cor.
+  const columns = fruits.map((fruit, index) => {
+    if (index === minIndex) return { emoji: fruit.emoji, value: counts[index], width: 120, color: '#FF5C8A' };
+    if (index === maxIndex) return { emoji: fruit.emoji, value: counts[index], width: 40, color: '#B3E5FC' };
+    return { emoji: fruit.emoji, value: counts[index], width: 64, color: COLUMN_COLORS[index % COLUMN_COLORS.length] };
+  });
+  const word = kind === 'mais' ? 'MAIS' : 'MENOS';
+  setInstruction(
+    `Qual fruta teve ${word} votos? Toque na coluna.`,
+    `Olhe o gráfico da pesquisa. Qual fruta teve ${kind} votos? Toque na coluna.`,
+  );
+  const chart = renderChart(columns, {
+    onPick: (index) => {
+      const fruit = fruits[targetIndex];
+      if (index === targetIndex) {
+        roundCorrect(
+          `${capitalize(fruit.article)} ${fruit.emoji} teve ${kind} votos: ${counts[targetIndex]}!`,
+          `${capitalize(fruit.article)} ${fruit.singular} teve ${kind} votos: ${counts[targetIndex]}.`,
+        );
+        return;
+      }
+      roundWrong(kind === 'mais'
+        ? 'Olhe a ALTURA da coluna, não a largura nem a cor. A coluna mais ALTA é a que tem mais votos.'
+        : 'Olhe a ALTURA da coluna, não a largura nem a cor. A coluna mais BAIXA é a que tem menos votos.');
+    },
+  });
+  arena().append(chart.node);
+}
+
+/* ---------- Final e registro ---------- */
+
+function showFinal() {
+  const total = totalStars();
+  const summary = state.progress.map((phase, index) => el('div', 'resumo-fase', [
+    el('span', 'resumo-ic', PHASES[index].icon),
+    el('span', null, `Fase ${index + 1}`),
+    el('span', null, phase.done ? starText(phase.stars) : '—'),
+  ]));
+  $('#final-conteudo').replaceChildren(
+    el('div', 'trofeu', '🏆'),
+    el('p', 'mensagem', `Você ganhou ${total} de ${PHASES.length * MAX_STARS_PER_PHASE} estrelas!`),
+    el('div', 'resumo-fases', summary),
+  );
+  $('#final-botoes').replaceChildren(
+    button('Salvar meu resultado 💾', 'verde grande', openNamePicker),
+    button('🗺️ Mapa', 'branco', goToMap),
+    button('Novo aluno 🔄', 'laranja', confirmNewStudent),
+  );
+  showScreen('tela-final');
+  playSuccess();
+  speak(`Parabéns! Você ganhou ${total} estrelas. Se o professor pedir, toque em salvar meu resultado.`);
+}
+
+function resetForNewStudent() {
+  state.progress = createEmptyProgress();
+  state.savedRecordId = null;
+  closeOverlay();
+  showScreen('tela-inicio');
+}
+
+function confirmNewStudent() {
+  if (state.savedRecordId || totalStars() === 0) {
+    resetForNewStudent();
+    return;
+  }
+  openOverlay([
+    el('div', 'grande-emoji', '❓'),
+    el('div', 'mensagem', 'O resultado ainda não foi salvo. Começar com outro aluno mesmo assim?'),
+    el('div', 'botoes', [
+      button('Sim, começar', 'laranja', resetForNewStudent),
+      button('Não, voltar', 'verde', closeOverlay),
+    ]),
+  ]);
+}
+
+function openNamePicker() {
+  const classNames = readStorage(STORAGE_KEYS.classNames, []);
+  if (!Array.isArray(classNames) || classNames.length === 0) {
+    openKeyboard();
+    return;
+  }
+  openOverlay([
+    el('div', 'mensagem', 'Toque no seu nome:'),
+    el('div', 'lista-nomes', classNames.map((name) => button(name, 'branco', () => saveResult(name)))),
+    el('div', 'botoes', [
+      button('Meu nome não está aqui ⌨️', 'laranja', openKeyboard),
+      button('Cancelar', 'branco', closeOverlay),
+    ]),
+  ]);
+  speak('Toque no seu nome.');
+}
+
+function formatTypedName(raw) {
+  const trimmed = raw.trim();
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+}
+
+function openKeyboard() {
+  let typed = '';
+  const display = el('div', 'visor-nome', '_');
+  const refresh = () => { display.textContent = typed || '_'; };
+  const keys = KEYBOARD_LETTERS.map((letter) => button(letter, 'branco', () => {
+    if (typed.length >= MAX_NAME_LENGTH) return;
+    typed += letter;
+    playPop();
+    refresh();
+  }));
+  const confirm = () => {
+    if (typed.trim().length < 2) {
+      shake(display);
+      speak('Escreva o seu primeiro nome.');
+      return;
+    }
+    saveResult(formatTypedName(typed));
+  };
+  openOverlay([
+    el('div', 'mensagem', 'Escreva o seu primeiro nome:'),
+    display,
+    el('div', 'teclado', keys),
+    el('div', 'botoes', [
+      button('⌫ Apagar', 'rosa', () => { typed = typed.slice(0, -1); refresh(); }),
+      button('Pronto ✔', 'verde', confirm),
+      button('Cancelar', 'branco', closeOverlay),
+    ]),
+  ]);
+  speak('Escreva o seu primeiro nome.');
+}
+
+function saveResult(name) {
+  const record = {
+    id: state.savedRecordId || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    date: new Date().toISOString(),
+    totalStars: totalStars(),
+    phases: state.progress.map((phase) => ({ played: phase.done, stars: phase.stars, hits: phase.hits })),
+  };
+  const stored = readStorage(STORAGE_KEYS.results, []);
+  const results = Array.isArray(stored) ? stored : [];
+  const alreadySaved = results.some((item) => item.id === record.id);
+  const updated = alreadySaved ? results.map((item) => (item.id === record.id ? record : item)) : [...results, record];
+  if (!writeStorage(STORAGE_KEYS.results, updated)) {
+    openOverlay([
+      el('div', 'grande-emoji', '⚠️'),
+      el('div', 'mensagem', 'Não consegui salvar neste navegador. Chame o professor.'),
+      button('Fechar', 'branco', closeOverlay),
+    ]);
+    return;
+  }
+  state.savedRecordId = record.id;
+  playSuccess();
+  openOverlay([
+    el('div', 'grande-emoji', '💾'),
+    el('div', 'mensagem', `Pronto, ${name}! Seu resultado foi salvo.`),
+    el('div', 'botoes', [
+      button('Novo aluno 🔄', 'laranja', resetForNewStudent),
+      button('Fechar', 'verde', closeOverlay),
+    ]),
+  ]);
+  speak(`Pronto, ${name}! Seu resultado foi salvo.`);
+}
+
+/* ---------- Área do professor ---------- */
+
+function openTeacherLogin() {
+  const input = el('input', 'campo-senha');
+  input.type = 'password';
+  input.inputMode = 'numeric';
+  input.setAttribute('aria-label', 'Senha do professor');
+  const error = el('p', 'erro', '');
+  const submit = () => {
+    if (input.value === TEACHER_PASSWORD) {
+      renderTeacherPanel();
+      return;
+    }
+    error.textContent = 'Senha incorreta.';
+    input.value = '';
+    input.focus();
+  };
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
+  openOverlay([
+    el('h2', null, '🔒 Área do professor'),
+    el('p', 'sub', 'Digite a senha:'),
+    input,
+    error,
+    el('div', 'botoes', [button('Entrar', 'verde', submit), button('Cancelar', 'branco', closeOverlay)]),
+  ]);
+  setTimeout(() => input.focus(), 50);
+}
+
+function parseClassNames(text) {
+  const names = text.split('\n')
+    .map((line) => line.trim().slice(0, MAX_NAME_LENGTH))
+    .filter((line) => line.length > 0);
+  return [...new Set(names)].slice(0, MAX_CLASS_NAMES);
+}
+
+function checkboxRow(label, checked, onChange) {
+  const input = el('input');
+  input.type = 'checkbox';
+  input.checked = checked;
+  input.addEventListener('change', () => onChange(input.checked));
+  return el('label', 'linha-check', [input, el('span', null, label)]);
+}
+
+function formatDateTime(iso) {
+  return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function storedResults() {
+  const stored = readStorage(STORAGE_KEYS.results, []);
+  return Array.isArray(stored) ? stored : [];
+}
+
+function renderResultsTable(results) {
+  if (results.length === 0) return el('p', null, 'Nenhum resultado salvo ainda.');
+  const header = el('tr', null, [
+    el('th', null, 'Nome'), el('th', null, 'Data'), el('th', null, '⭐ Total'),
+    ...PHASES.map((_, index) => el('th', null, `F${index + 1}`)),
+  ]);
+  const sorted = [...results].sort((a, b) => b.date.localeCompare(a.date));
+  const rows = sorted.map((record) => el('tr', null, [
+    el('td', null, record.name),
+    el('td', null, formatDateTime(record.date)),
+    el('td', null, `${record.totalStars}/${PHASES.length * MAX_STARS_PER_PHASE}`),
+    ...record.phases.map((phase) => el('td', null, phase.played ? `${phase.stars}⭐` : '–')),
+  ]));
+  return el('div', 'rolagem', [el('table', 'tabela-resultados', [el('thead', null, [header]), el('tbody', null, rows)])]);
+}
+
+function averageStarsByPhase(results) {
+  return PHASES.map((_, index) => {
+    const played = results.map((record) => record.phases[index]).filter((phase) => phase && phase.played);
+    if (played.length === 0) return null;
+    return played.reduce((sum, phase) => sum + phase.stars, 0) / played.length;
+  });
+}
+
+function renderClassChart(results) {
+  const averages = averageStarsByPhase(results);
+  const bars = averages.map((average) => {
+    const height = average === null ? 0 : (average / MAX_STARS_PER_PHASE) * 100;
+    const label = average === null ? '–' : average.toFixed(1).replace('.', ',');
+    const bar = el('div', 'barra');
+    bar.style.height = `${height}%`;
+    return el('div', 'barra-turma', [el('span', null, label), bar]);
+  });
+  return el('div', null, [
+    el('div', 'grafico-turma', bars),
+    el('div', 'legenda-turma', PHASES.map((_, index) => el('span', null, `F${index + 1}`))),
+  ]);
+}
+
+function csvCell(value) {
+  let text = String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // impede que a planilha leia o nome como fórmula
+  return /[;"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function buildCsv(results) {
+  const header = ['Nome', 'Data', 'Hora', 'Total de estrelas',
+    ...PHASES.flatMap((phase, index) => [`Fase ${index + 1} estrelas`, `Fase ${index + 1} acertos de primeira (de 3)`])];
+  const rows = results.map((record) => {
+    const date = new Date(record.date);
+    return [
+      record.name,
+      date.toLocaleDateString('pt-BR'),
+      date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      record.totalStars,
+      ...record.phases.flatMap((phase) => (phase.played ? [phase.stars, phase.hits] : ['', ''])),
+    ];
+  });
+  // O BOM faz o Excel reconhecer os acentos; o ";" é o separador que o Excel em português espera.
+  return `﻿${[header, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
+}
+
+function downloadCsv(results) {
+  const blob = new Blob([buildCsv(results)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = el('a');
+  link.href = url;
+  link.download = `resultados-repartir-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderTeacherPanel() {
+  const results = storedResults();
+  const settings = readSettings();
+  const classNames = readStorage(STORAGE_KEYS.classNames, []);
+
+  const namesArea = el('textarea');
+  namesArea.value = Array.isArray(classNames) ? classNames.join('\n') : '';
+  namesArea.placeholder = 'Um primeiro nome por linha';
+  namesArea.setAttribute('aria-label', 'Lista de nomes da turma');
+  const namesFeedback = el('p', null, '');
+  const saveNames = () => {
+    const parsed = parseClassNames(namesArea.value);
+    namesFeedback.textContent = writeStorage(STORAGE_KEYS.classNames, parsed)
+      ? `Lista salva: ${parsed.length} nomes.`
+      : 'Não foi possível salvar a lista neste navegador.';
+  };
+
+  const deleteAll = () => {
+    if (!window.confirm('Apagar TODOS os resultados salvos neste Chromebook? Não dá para desfazer.')) return;
+    writeStorage(STORAGE_KEYS.results, []);
+    renderTeacherPanel();
+  };
+
+  openOverlay([
+    el('h2', null, '👩‍🏫 Área do professor'),
+    el('p', 'aviso', '⚠️ Os resultados ficam guardados só neste Chromebook e neste navegador. '
+      + 'Se o histórico do navegador for apagado, eles somem. Baixe o arquivo ao fim de cada aula.'),
+    el('section', null, [
+      el('h2', null, 'Lista da turma'),
+      el('p', null, 'Escreva um primeiro nome por linha (sem sobrenome). As crianças tocam no próprio nome para salvar.'),
+      namesArea,
+      el('div', 'botoes', [button('Salvar lista', 'verde', saveNames)]),
+      namesFeedback,
+    ]),
+    el('section', null, [
+      el('h2', null, 'Configurações'),
+      checkboxRow('Liberar todas as fases (sem precisar terminar a anterior)', settings.unlockAll,
+        (checked) => writeStorage(STORAGE_KEYS.unlockAll, checked)),
+      checkboxRow('Ler as instruções em voz alta automaticamente', settings.autoVoice,
+        (checked) => writeStorage(STORAGE_KEYS.autoVoice, checked)),
+    ]),
+    el('section', null, [
+      el('h2', null, `Resultados (${results.length})`),
+      renderResultsTable(results),
+    ]),
+    el('section', null, [
+      el('h2', null, 'Média de estrelas da turma por fase (0 a 3)'),
+      renderClassChart(results),
+    ]),
+    el('div', 'botoes', [
+      button('Baixar resultados (.csv) ⬇️', 'verde', () => downloadCsv(results)),
+      button('Apagar tudo 🗑️', 'rosa', deleteAll),
+      button('Fechar', 'branco', () => {
+        closeOverlay();
+        if ($('#tela-mapa').classList.contains('ativa')) renderMap();
+      }),
+    ]),
+  ], 'painel');
+}
+
+/* ---------- Ligações dos botões fixos ---------- */
+
+$('#btn-jogar').addEventListener('click', goToMap);
+$('#btn-ouvir-objetivo').addEventListener('click', () => speak(
+  'Objetivo do jogo: reconhecer, criar e contar. Vamos repartir em partes iguais, formar grupos '
+  + 'e organizar dados em listas, tabelas e gráficos de colunas.',
+));
+$('#btn-terminar').addEventListener('click', showFinal);
+$('#btn-mapa-inicio').addEventListener('click', () => showScreen('tela-inicio'));
+$('#btn-voltar-mapa').addEventListener('click', goToMap);
+$('#btn-repetir').addEventListener('click', () => speak(state.instruction.spoken));
+$('#btn-professor').addEventListener('click', openTeacherLogin);
+// O navegador só libera o som depois do primeiro toque do usuário.
+document.addEventListener('pointerdown', getAudio, { once: true });
+</script>
+</body>
+</html>
